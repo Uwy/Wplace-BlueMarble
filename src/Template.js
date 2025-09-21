@@ -93,6 +93,7 @@ export default class Template {
     console.log('Template coordinates:', this.coords);
 
     const shreadSize = 3; // Scale image factor for pixel art enhancement (must be odd)
+    const centerPixelSize = shreadSize / 3;
     const bitmap = await createImageBitmap(this.file); // Create efficient bitmap from uploaded file
     const imageWidth = bitmap.width;
     const imageHeight = bitmap.height;
@@ -219,11 +220,12 @@ export default class Template {
             // For every pixel...
             const pixelIndex = (y * canvasWidth + x) * 4; // Find the pixel index in an array where every 4 indexes are 1 pixel
             // If the pixel is the color #deface, draw a translucent gray checkerboard pattern
-            if (
-              imageData.data[pixelIndex] === 222 &&
+
+            const isDeface = imageData.data[pixelIndex] === 222 &&
               imageData.data[pixelIndex + 1] === 250 &&
-              imageData.data[pixelIndex + 2] === 206
-            ) {
+              imageData.data[pixelIndex + 2] === 206;
+
+            if(isDeface) {
               if ((x + y) % 2 === 0) { // Formula for checkerboard pattern
                 imageData.data[pixelIndex] = 0;
                 imageData.data[pixelIndex + 1] = 0;
@@ -234,15 +236,27 @@ export default class Template {
                 imageData.data[pixelIndex + 2] = 255;
               }
               imageData.data[pixelIndex + 3] = 32; // Make it translucent
-            } else if (x % shreadSize !== 1 || y % shreadSize !== 1) { // Otherwise only draw the middle pixel
-              imageData.data[pixelIndex + 3] = 0; // Make the pixel transparent on the alpha channel
             } else {
-              // Center pixel: keep only if in allowed site palette
-              const r = imageData.data[pixelIndex];
-              const g = imageData.data[pixelIndex + 1];
-              const b = imageData.data[pixelIndex + 2];
-              if (!this.allowedColorsSet.has(`${r},${g},${b}`)) {
-                //imageData.data[pixelIndex + 3] = 0; // hide non-palette colors
+              const subPixelx = x % shreadSize;
+              const subPixely = y % shreadSize;
+              // on a 9x9, indexes 3,4,5 are center pixels
+
+              const isCenterPixel = subPixelx >= centerPixelSize
+                && subPixelx < centerPixelSize * 2
+                && subPixely >= centerPixelSize
+                && subPixely < centerPixelSize * 2;
+
+              // Otherwise only draw the middle pixel
+              if (!isCenterPixel) {
+                imageData.data[pixelIndex + 3] = 32; // Make the pixel transparent on the alpha channel
+              } else {
+                // Center pixel: keep only if in allowed site palette
+                const r = imageData.data[pixelIndex];
+                const g = imageData.data[pixelIndex + 1];
+                const b = imageData.data[pixelIndex + 2];
+                if (!this.allowedColorsSet.has(`${r},${g},${b}`)) {
+                  //imageData.data[pixelIndex + 3] = 0; // hide non-palette colors
+                }
               }
             }
           }
